@@ -286,8 +286,8 @@ def dB_lambda_dT(wavelength_um, temp):
         dB_lambda/dT in W sr^-1 m^-3 K^-1.
     '''
 
-    if any(wavelength_um) <= 0 or temp <= 0:
-        raise ValueError("Wavelength and temperature must be positive.")
+    #if any(wavelength_um) <= 0 or temp <= 0:
+    #    raise ValueError("Wavelength and temperature must be positive.")
 
     wavelength = wavelength_um * 1e-6  # µm -> m
     c = 2.99792458e8       # ms/s
@@ -373,13 +373,16 @@ def get_rosseland(a, wave, n, T, interpolation, fractions = [0.53, 0.47], specie
 
   # chose dust densities and decide what must have evaporated
   if species[0] == 'base':
-    dust_bulk = [2.16] # graphite density in cgs units (Draine 1993, 2003)
-    fractions = [1.0]
-    #if T > 2273:
-    #  fractions[0] = 0.0
+    dust_bulk = [2.16, 0.92, 3.22, 7.55] # graphite density in cgs units (Draine 1993) and water
+    #fractions = [0.1, 0.9]
+    if T > 150:
+      fractions[1] = 0.0
+    if T > 300:
+      fractions[0] = 0.0
 #
-    #if T > 4000:
-    #  fractions[1] = 0.0
+  if species[0] == 'h2o':
+    dust_bulk = [0.92]
+    #fractions = [1.0]
 
   else:
     if T > 2273 and any(species) == 'sic':
@@ -389,13 +392,6 @@ def get_rosseland(a, wave, n, T, interpolation, fractions = [0.53, 0.47], specie
       fractions[species == 'gra'] = 0.0
 
 
-  ###########################
-  #     CONSTANTS
-  ###########################
-  c = 2.99792458e10   # um/s
-  h = 6.62607015e-27  # erg s
-  k = 1.380649e-16    # erg/K
-
 
   #denominator is just what we have to divide by at the end, but here we want to do the integration over wavelength
   denominator = dB_lambda_dT(wave, T) # this will be consolidated into a scalar after integration
@@ -404,17 +400,17 @@ def get_rosseland(a, wave, n, T, interpolation, fractions = [0.53, 0.47], specie
   avg_cross_section = 0.0
 
   for i in range(0, len(fractions)):
-    avg_mass += fractions[i]*dust_bulk[i]
+    avg_mass += dust_bulk[i]
 
     # Evaluate Q_ext for every grain size and wavelength
     A, WV = np.meshgrid(a, wave, indexing='ij')
     coords = np.column_stack((A.ravel(), WV.ravel()))
-
-    vals = interpolation(coords)
+ 
+    vals = interpolation[i](coords)
     Q_ext = vals[:, 1].reshape(A.shape)  # shape: (len(a), len(wave))
 
     # Integrate over grain size for each wavelength
-    avg_cross_section += np.trapezoid(Q_ext * n(a)[:, None] * a[:, None]**2, a, axis=0)
+    avg_cross_section += fractions[i] *np.trapezoid(Q_ext * n(a)[:, None] * a[:, None]**2, a, axis=0)
     #avg_cross_section += np.trapezoid(mie_interp(wv,a) *n(a)*a**2, a)
 
   avg_mass *= np.trapezoid(n(a)*a**3, a)

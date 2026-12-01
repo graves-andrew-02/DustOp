@@ -3,3 +3,5 @@ dustenv/
 optool.py
 Pictures/
 dustkappa.dat
+.vscode
+Cross_section_data/
